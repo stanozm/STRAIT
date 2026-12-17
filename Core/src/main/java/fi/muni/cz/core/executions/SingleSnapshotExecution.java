@@ -21,7 +21,9 @@ import fi.muni.cz.dataprocessing.persistence.GeneralIssuesSnapshotDaoImpl;
 import java.util.ArrayList;
 import java.util.List;
 
-/** @author Valtteri Valtonen valtonenvaltteri@gmail.com */
+/**
+ * @author Valtteri Valtonen valtonenvaltteri@gmail.com
+ */
 public class SingleSnapshotExecution extends StraitExecution {
 
   private ReliabilityAnalysis analysis;
@@ -45,6 +47,7 @@ public class SingleSnapshotExecution extends StraitExecution {
             ? configuration.getOptionValueTimeBetweenIssuesUnit()
             : HOURS;
 
+    var neuralPhases = createNeuralPhases(configuration);
     List<ReliabilityAnalysisPhase> analysisPhases = new ArrayList<>();
 
     analysisPhases.add(
@@ -59,11 +62,13 @@ public class SingleSnapshotExecution extends StraitExecution {
     }
 
     analysisPhases.add(new TimeBetweenIssuesCalculationPhase(timeBetweenIssuesUnitValue));
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.extraction()));
 
     analysisPhases.add(new TrendTestPhase());
 
     analysisPhases.add(new ModelFittingAndGoodnessOfFitTestPhase(ModelFactory.getREngine()));
 
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.prediction()));
     analysisPhases.add(new HtmlReportOutputPhase());
 
     ReliabilityAnalysis reliabilityAnalysis = new ReliabilityAnalysis(analysisPhases);

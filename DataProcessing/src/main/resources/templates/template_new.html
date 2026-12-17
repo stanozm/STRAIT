@@ -1,3 +1,11 @@
+<#ftl output_format="HTML" auto_esc=true>
+<#function renderModelFormula formula>
+    <#-- Built-in model formulas use these formatting tags. Escape all text first. -->
+    <#local text = formula?replace("</?html>", "", "r")?replace("&frasl;", "⁄")?esc?markup_string>
+    <#local text = text?replace("&lt;sup&gt;", "<sup>")?replace("&lt;/sup&gt;", "</sup>")>
+    <#local text = text?replace("&lt;sub&gt;", "<sub>")?replace("&lt;/sub&gt;", "</sub>")>
+    <#return text?replace("&lt;br&gt;", "<br>")?no_esc>
+</#function>
 <html lang="EN">
     <head>
         <meta charset="UTF-8">
@@ -66,6 +74,19 @@
                 opacity: 1 !important;
             }
 
+            .neural-evaluation:not(.neural-evaluation-single-day) .c3-circle,
+            .neural-cumulative-chart .c3-circles-observedReports {
+                display: none;
+            }
+
+            .neural-cumulative-chart .c3-line-forecastReports {
+                stroke-width: 2px;
+            }
+
+            .neural-cumulative-chart .neural-forecast-window {
+                fill: #f97316;
+            }
+
             table, th, td {
                 text-align: center;
                 border:1px solid black;
@@ -121,6 +142,9 @@
                         Results are reported for a total of <b>${data.issueReportSets?size}</b> issue report sets.
                     </p>
 
+                    <#include "neural_evaluation.html">
+                    <#include "neural_forecast.html">
+
                     <#list data.issueReportSets as issueSet>
                         <b>Data processing overview</b>
                         <p>
@@ -148,7 +172,7 @@
                         </p>
                         <hr class="hrstyle">
                         <center><h3>Time between failures</h3></center>
-                        <div id="timebetweenchart${issueSet?index}"></div>
+                        <div id="timebetweenchart${issueSet?index?c}"></div>
                         <hr class="hrstyle">
 
                         <div class="container-fluid testimonial-group">
@@ -161,7 +185,7 @@
                                     <#if !outputData.ignoredModel>
                                         <p>
                                             Model function:<br>
-                                            ${outputData.functionTextForm}<br>
+                                            ${renderModelFormula(outputData.functionTextForm)}<br>
                                             Estimated parameters:<br>
                                             <#list outputData.modelParameters as key, value>
                                                 ${key} = ${value?c}<br>
@@ -197,15 +221,15 @@
                                 <div class="col">
                                     <hr class="hrstyle">
                                     <center><h3>Failure occurence</h3></center>
-                                    <div id="cumulativechart${issueSet?index}"></div>
+                                    <div id="cumulativechart${issueSet?index?c}"></div>
                                 </div>
                             </div>
                         </div>
 
 
                         <script>
-                            var timebetweenchart${issueSet?index} = c3.generate({
-                                bindto: '#timebetweenchart${issueSet?index}',
+                            var timebetweenchart${issueSet?index?c} = c3.generate({
+                                bindto: '#timebetweenchart${issueSet?index?c}',
                                 data: {
                                     columns: [
                                         ['Time between failures', <#list data.timeBetweenDefectsCollections[issueSet?index].dataPoints as point>${point.getSecond()?c},</#list>],
@@ -224,14 +248,14 @@
                                 },
                                 y: {
                                     label: {
-                                        text: 'Time between failures (${data.timeBetweenDefectsUnit})',
+                                        text: 'Time between failures (${data.timeBetweenDefectsUnit?js_string?no_esc})',
                                             position: 'outer-middle'
                                     }
                                 }
                             }
                             });
-                            var cumulativechart${issueSet?index} = c3.generate({
-                                bindto: '#cumulativechart${issueSet?index}',
+                            var cumulativechart${issueSet?index?c} = c3.generate({
+                                bindto: '#cumulativechart${issueSet?index?c}',
                                 size: {
                                     height: 500
                                 },
@@ -240,7 +264,7 @@
                                         ['Real issues', <#list data.cumulativeIssueReportCollections[issueSet?index].dataPoints as pair>${pair.getSecond()?c},</#list>],
                             <#list data.modelResults[issueSet?index] as outputData>
                                 <#if !outputData.ignoredModel>
-                                    ['${outputData.modelName}', <#list outputData.issuesPrediction as pair>${pair.getSecond()?c},</#list>],
+                                    ['${outputData.modelName?js_string?no_esc}', <#list outputData.issuesPrediction as pair>${pair.getSecond()?c},</#list>],
                                 </#if>
                             </#list>
                             ]
@@ -248,7 +272,7 @@
                             axis: {
                                 x: {
                                     label: {
-                                        text: 'Testing periods (${data.cumulativeTimePeriodUnit})',
+                                        text: 'Testing periods (${data.cumulativeTimePeriodUnit?js_string?no_esc})',
                                             position: 'outer-center'
                                     }
                                 },

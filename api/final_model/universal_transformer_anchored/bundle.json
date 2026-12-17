@@ -1,0 +1,23 @@
+{
+  "model_id": "universal_transformer_anchored",
+  "model_family": "transformer",
+  "protocol": "anchored_25",
+  "feature_set": "anchored_25_no_text",
+  "tasks": [
+    "evaluate",
+    "forecast"
+  ],
+  "artifact": {
+    "file": "model.keras",
+    "sha256": "1c8822bec488b8f09359ec72bdb69bc244960039a58ca000bc38e362c6c7ccf9"
+  },
+  "output": {
+    "heads": 1,
+    "decode": "identity",
+    "target": "daily_failure_count"
+  },
+  "provenance": {
+    "keras_version": "3.14.0",
+    "date_saved": "2026-11-23@16:36:15"
+  }
+}

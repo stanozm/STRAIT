@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>STRAIT Reliability Service</title>
+<style>
+:root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#eef2f7;--card:#fff;--blue:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 22px;background:#0f172a;color:#fff;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:#94a3b8;font-size:12px;margin-top:2px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff}
+.hright{display:flex;align-items:center;gap:14px}
+.hright a{color:#cbd5e1;font-size:12.5px;text-decoration:none}
+.hright a:hover{color:#fff}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #334155;color:#94a3b8}
+.pill.good{color:#4ade80;border-color:#14532d;background:#052e16}
+.pill.bad{color:#f87171;border-color:#7f1d1d;background:#450a0a}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:16px 22px;max-width:1400px;margin:0 auto}
+@media(max-width:920px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.controls{padding:16px;display:flex;flex-direction:column;gap:10px;align-self:start}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:4px}
+select,input[type=number]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+select{width:100%}
+input[type=number]{width:110px}
+.drop{position:relative;border:1.5px dashed #94a3b8;border-radius:10px;padding:18px 12px;text-align:center;cursor:pointer;background:#f8fafc;transition:.15s}
+.drop.over{border-color:var(--blue);background:#eff6ff}
+.drop:focus-within{outline:2px solid var(--blue);outline-offset:3px}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-title{font-weight:600;font-size:13px;word-break:break-all}
+.drop-hint{color:var(--muted);font-size:12px;margin-top:3px}
+.file-meta{font-size:12px;color:var(--muted);min-height:16px}
+.btn{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover:not(:disabled){border-color:#cbd5e1;background:#f8fafc}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover:not(:disabled){background:#1d4ed8}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.small{padding:5px 10px;font-size:12.5px}
+.status{font-size:12.5px;padding:8px 10px;border-radius:8px;background:#f1f5f9;color:var(--muted);min-height:36px}
+.status.ok{background:#ecfdf5;color:#065f46}
+.status.error{background:#fef2f2;color:#991b1b}
+.status.info{background:#eff6ff;color:#1e40af}
+.panels{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{padding:16px}
+.panel-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.panel-head h2{font-size:15px;margin:0;font-weight:650}
+.panel-meta{color:var(--muted);font-size:12px}
+.toggles{margin-left:auto;display:flex;gap:14px;font-size:12.5px;color:var(--muted)}
+.toggles label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{display:flex;gap:6px;align-items:baseline;border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:3px 9px;font-size:12px}
+.chip-l{color:var(--muted)}
+.chip-v{font-weight:650;font-variant-numeric:tabular-nums}
+.chartwrap{position:relative}
+canvas{width:100%;height:340px;display:block}
+.tip{position:absolute;display:none;background:rgba(15,23,42,.93);color:#fff;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none;z-index:3;line-height:1.6;white-space:nowrap}
+.tip .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.actions{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+details.tbl{margin-left:auto;font-size:12.5px}
+details.tbl summary{cursor:pointer;color:var(--blue)}
+.tblwrap{max-height:260px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{padding:4px 10px;text-align:right;border-bottom:1px solid #f1f5f9;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#f8fafc;color:var(--muted);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:6px;padding:4px;background:#e2e8f0;border-radius:9px;margin-bottom:6px}
+.tabs button{flex:1;border:0;border-radius:6px;background:transparent;padding:7px 9px;font:inherit;font-weight:600;color:#475569;cursor:pointer}
+.tabs button[aria-selected=true]{background:white;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.forecast-controls{display:grid;gap:8px}
+.empty-state{padding:38px 16px;text-align:center;color:var(--muted)}
+.compare-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;margin-bottom:10px}
+.compare-tools label,.blend-label{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.series-key{display:inline-block;width:10px;height:3px;border-radius:2px}
+.blend-card{display:grid;gap:7px;padding:13px 14px;margin:12px 0;background:#f8fafc;border:1px solid var(--line);border-radius:8px}
+.blend-label{font-weight:650;justify-content:space-between;gap:10px}
+.blend-card input[type=range]{width:100%;margin:0;accent-color:#7c3aed}
+.blend-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.hint{margin:2px 0;color:var(--muted);font-size:12px}
+.comparison-metrics{overflow-x:auto;margin-top:8px}
+.comparison-metrics table{min-width:490px}
+.comparison-metrics tr:last-child td{background:#f5f3ff}
+.weight-panel{margin-top:18px}
+#weight-chart{height:225px}
+#compare-results h3{margin:0;font-size:14px}
+#compare-results h4{margin:12px 0 5px;font-size:12px}
+.compare-section{margin-top:18px}
+.split-timeline{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:6px 0 14px;list-style:none}
+.split-timeline li{flex:1 1 120px;display:grid;padding:6px 10px;border:1px solid var(--line);border-top:3px solid #94a3b8;border-radius:6px;background:#f8fafc;font-size:12px;color:var(--muted)}
+.split-timeline li:nth-last-child(2){border-top-color:#d97706}
+.split-timeline li:last-child{border-top-color:var(--blue)}
+.split-timeline strong{color:var(--ink)}
+.range-controls{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:6px}
+.range-controls select{width:auto}
+.range-controls form{display:flex;align-items:end;gap:6px 10px;flex-wrap:wrap}
+.range-controls label{font-size:12px;font-weight:600}
+.range-controls form label{display:grid;gap:3px}
+.range-controls input{width:95px}
+.range-error{margin:4px 0;color:#991b1b;font-size:12px}
+.range-error:empty{display:none}
+#compare-window-summary{font-variant-numeric:tabular-nums;margin:7px 0 12px}
+#compare-window-summary:focus{outline:2px solid var(--blue);outline-offset:3px}
+.compare-data{overflow-x:auto}
+.compare-data table{min-width:345px}
+.compare-data th,.compare-data td{padding-block:6px}
+#compare-misses th{white-space:nowrap}
+.day-link{font:inherit;color:var(--blue);background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline}
+#error-chart{height:245px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">S</div>
+    <div>
+      <h1>STRAIT Reliability Service</h1>
+      <div class="sub">Compare neural models and explore defect-report forecasts</div>
+    </div>
+  </div>
+  <div class="hright">
+    <span id="health" class="pill">&#9679; connecting&hellip;</span>
+    <a href="/docs" target="_blank" rel="noopener">API docs &#8599;</a>
+  </div>
+</header>
+<main>
+  <aside class="card controls">
+    <div class="tabs" role="tablist" aria-label="Analysis mode">
+      <button id="tab-compare" type="button" role="tab" aria-selected="true" aria-controls="compare-panel">Compare</button>
+      <button id="tab-forecast" type="button" role="tab" aria-selected="false" aria-controls="forecast-panel" tabindex="-1">Forecast</button>
+    </div>
+    <label class="lbl" for="file">Project file</label>
+    <div id="drop" class="drop">
+      <input type="file" id="file" accept=".csv,.json,text/csv,application/json"/>
+      <div class="drop-title" id="drop-title">Drop a CSV or JSON file here</div>
+      <div class="drop-hint">or click to browse &middot; TBF values must be in hours</div>
+    </div>
+    <div id="file-meta" class="file-meta"></div>
+    <button id="btn-compare" class="btn primary" disabled>Compare models</button>
+    <div id="forecast-controls" class="forecast-controls" hidden>
+      <label class="lbl" for="model">Model</label>
+      <select id="model"><option>Loading&hellip;</option></select>
+      <label class="lbl" for="horizon">Forecast horizon (days)</label>
+      <input type="number" id="horizon" min="1" max="90" value="30"/>
+      <button id="btn-forecast" class="btn primary" disabled>Run forecast</button>
+    </div>
+    <div id="status" class="status info" role="status">Starting&hellip;</div>
+  </aside>
+  <section class="panels">
+    <div id="compare-panel" class="card panel" role="tabpanel" aria-labelledby="tab-compare">
+      <div class="panel-head">
+        <h2>Retrospective one-day-ahead evaluation</h2>
+        <span class="panel-meta" id="compare-meta"></span>
+      </div>
+      <div id="compare-empty" class="empty-state">
+        Upload a project and run both models on the same historical days.
+      </div>
+      <div id="compare-results" hidden>
+        <p class="hint">Evaluation uses the uploaded snapshot. Scored days are held out from this run’s fine-tuning. Pretraining may have included these dates.</p>
+        <div id="compare-chips" class="chips"></div>
+        <section aria-labelledby="split-heading">
+          <h3 id="split-heading">Evaluation split</h3>
+          <ol id="compare-timeline" class="split-timeline"></ol>
+        </section>
+        <section class="compare-section" aria-labelledby="window-heading">
+          <h3 id="window-heading">Evaluation window</h3>
+          <div class="range-controls">
+            <label for="compare-range">Show</label>
+            <select id="compare-range" aria-describedby="compare-window-hint">
+              <option value="full">Full evaluation</option>
+              <option value="7">Last 7 days</option>
+              <option value="60">Last 60 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="custom">Custom range</option>
+            </select>
+            <form id="compare-custom-range" novalidate hidden>
+              <label>From day <input type="number" id="compare-from" step="1" required aria-describedby="compare-range-error"/></label>
+              <label>To day <input type="number" id="compare-to" step="1" required aria-describedby="compare-range-error"/></label>
+              <button class="btn small" type="submit">Apply (max 90 days)</button>
+            </form>
+          </div>
+          <p id="compare-range-error" class="range-error" role="alert"></p>
+          <p id="compare-window-hint" class="hint">Windows summarize one-day-ahead predictions. A preset is available when the evaluation has enough days.</p>
+          <p id="compare-window-summary" class="hint" role="status" tabindex="-1"></p>
+        </section>
+        <div id="compare-series" class="compare-tools" aria-label="Visible model lines"></div>
+        <div class="compare-tools">
+          <label><input type="checkbox" id="compare-cum"> Cumulative</label>
+          <label><input type="checkbox" id="compare-raw"> Show raw model predictions</label>
+        </div>
+        <div class="chartwrap"><canvas id="compare-chart" role="img" aria-label="Actual and predicted counts on held-out project days"></canvas><div id="compare-tip" class="tip"></div></div>
+        <div class="blend-card">
+          <label for="blend-weight" class="blend-label">Explore ensemble weights <output id="blend-weight-label" for="blend-weight">50% LSTM · 50% Transformer</output></label>
+          <input type="range" id="blend-weight" min="0" max="100" step="1" value="50" />
+          <div class="blend-scale"><span>Transformer only</span><span>LSTM only</span></div>
+          <p class="hint">Custom blends are exploratory. Their scores use the same held-out days you can see here.</p>
+        </div>
+        <section aria-labelledby="metrics-heading">
+          <h3 id="metrics-heading">Full evaluation metrics</h3>
+          <div class="comparison-metrics"><table id="compare-metrics" aria-labelledby="metrics-heading"></table></div>
+        </section>
+        <section id="compare-window-metrics" class="compare-section" aria-labelledby="range-metrics-heading" hidden>
+          <h3 id="range-metrics-heading">Selected window metrics</h3>
+          <div class="comparison-metrics"><table id="compare-range-metrics" aria-labelledby="range-metrics-heading"></table></div>
+        </section>
+        <p class="hint">Persistence uses yesterday's observed count. Mean-rate uses the mean of the warm-up days.</p>
+        <div class="weight-panel">
+          <h3>Exploratory MAE by ensemble weight</h3>
+          <p class="hint">MAE on the shown days. Markers indicate the fixed 50/50 blend and the selected weight.</p>
+          <div class="chartwrap"><canvas id="weight-chart" role="img" aria-label="Held-out MAE by LSTM share"></canvas><div id="weight-tip" class="tip"></div></div>
+        </div>
+        <section class="compare-section" aria-labelledby="errors-heading">
+          <h3 id="errors-heading">Error analysis on shown days</h3>
+          <p class="hint">Positive errors indicate overprediction. Negative errors indicate underprediction.</p>
+          <div class="chartwrap"><canvas id="error-chart" role="img" aria-label="Daily signed errors for LSTM, Transformer and the custom ensemble"></canvas><div id="error-tip" class="tip"></div></div>
+
+          <h4 id="error-groups-heading">MAE by observed activity</h4>
+          <div class="compare-data"><table id="compare-error-breakdown" aria-labelledby="error-groups-heading"></table></div>
+
+          <h4>Ensemble and model agreement</h4>
+          <p class="hint">Custom ensemble’s absolute error versus the two individual models, in days.</p>
+          <div id="compare-blend-outcomes" class="chips"></div>
+          <p class="hint">Direction of the individual models’ errors, in days.</p>
+          <div id="compare-error-directions" class="chips"></div>
+
+          <h4 id="misses-heading">Largest misses by either model</h4>
+          <p class="hint">Select a day to see it and up to seven preceding scored days.</p>
+          <div class="compare-data"><table id="compare-misses" aria-labelledby="misses-heading"></table></div>
+          <p class="hint" id="compare-misses-empty" hidden>Both models matched every observed count in this window.</p>
+        </section>
+        <div class="actions">
+          <button class="btn small" id="compare-png">&#11015; Chart PNG</button>
+          <button class="btn small" id="compare-csv">&#11015; Full CSV</button>
+          <details id="compare-table-details" class="tbl"><summary>Results table (<span id="compare-count">0</span> days)</summary>
+            <div class="tblwrap"><table id="compare-table"></table></div>
+          </details>
+        </div>
+      </div>
+    </div>
+    <div id="forecast-panel" class="card panel" role="tabpanel" aria-labelledby="tab-forecast" hidden>
+
+      <div class="panel-head">
+        <h2>Forecast</h2>
+        <span class="panel-meta" id="fc-meta">&mdash;</span>
+        <div class="toggles">
+          <label><input type="checkbox" id="fc-raw" checked/> raw prediction</label>
+          <label><input type="checkbox" id="fc-cum"/> cumulative</label>
+        </div>
+      </div>
+      <div id="fc-chips" class="chips"></div>
+      <p class="hint" id="fc-history-note" hidden>Observed history could not be matched to the API response. Cumulative forecasts start from the API’s observed total.</p>
+      <div class="chartwrap"><canvas id="fc-chart" role="img" aria-label="Observed history and predicted report counts"></canvas><div id="fc-tip" class="tip"></div></div>
+      <div class="actions">
+        <button class="btn small" id="fc-png" disabled>&#11015; PNG</button>
+        <button class="btn small" id="fc-csv" disabled>&#11015; CSV</button>
+        <details class="tbl"><summary>results table (<span id="fc-count">0</span> rows)</summary>
+          <div class="tblwrap"><table id="fc-table"></table></div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

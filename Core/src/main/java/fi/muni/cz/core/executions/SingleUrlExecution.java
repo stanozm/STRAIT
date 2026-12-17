@@ -28,7 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.egit.github.core.client.GitHubClient;
 
-/** @author Valtteri Valtonen valtonenvaltteri@gmail.com */
+/**
+ * @author Valtteri Valtonen valtonenvaltteri@gmail.com
+ */
 public class SingleUrlExecution extends StraitExecution {
 
   private ReliabilityAnalysis analysis;
@@ -60,6 +62,7 @@ public class SingleUrlExecution extends StraitExecution {
 
     List<DataSource> dataSource = getDataSourceFromConfiguration(configuration);
 
+    var neuralPhases = createNeuralPhases(configuration);
     List<ReliabilityAnalysisPhase> analysisPhases = new ArrayList<>();
 
     if (dataSource.get(0).getType().equals("github")) {
@@ -89,11 +92,13 @@ public class SingleUrlExecution extends StraitExecution {
     }
 
     analysisPhases.add(new TimeBetweenIssuesCalculationPhase(timeBetweenIssuesUnitValue));
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.extraction()));
 
     analysisPhases.add(new TrendTestPhase());
 
     analysisPhases.add(new ModelFittingAndGoodnessOfFitTestPhase(ModelFactory.getREngine()));
 
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.prediction()));
     analysisPhases.add(new HtmlReportOutputPhase());
 
     ReliabilityAnalysis reliabilityAnalysis = new ReliabilityAnalysis(analysisPhases);

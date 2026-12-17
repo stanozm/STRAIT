@@ -1,0 +1,11 @@
+**
+!Core/target/STRAIT.jar
+!api/requirements.txt
+!api/app/**
+!api/final_model/feature_sets/anchored_25_no_text.json
+!api/final_model/universal_lstm_anchored/bundle.json
+!api/final_model/universal_lstm_anchored/model.keras
+!api/final_model/universal_transformer_anchored/bundle.json
+!api/final_model/universal_transformer_anchored/model.keras
+**/__pycache__/
+**/*.py[cod]

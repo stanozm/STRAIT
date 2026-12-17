@@ -1,24 +1,53 @@
+name: strait-neural
+
 services:
   java-app:
     build:
-      context: ./Core
-      dockerfile: Dockerfile
-    container_name: STRAIT-app
+      context: .
+      target: strait
     volumes:
-      - ./git_hub_authentication_file.properties:/app/git_hub_authentication_file.properties
-      - ./output:/app/output
       - .:/app
+    environment:
+      STRAIT_DB_URL: "${STRAIT_DB_URL:-jdbc:derby://derby-db:1527/STRAITDB;create=true}"
     depends_on:
-      - derby-db
-    command: ["java", "-jar", "/app.jar", "-bcf", "batchConfig.json", "-e", "-fde", "-fc", "-fdu"]
+      derby-db:
+        condition: service_healthy
+      neural-api:
+        condition: service_healthy
+    command:
+      - java
+      - -jar
+      - /app.jar
+      - -bcf
+      - batchConfig.json
+      - -e
+      - -fde
+      - -fc
+      - -fdu
+      - --neuralApiUrl
+      - http://neural-api:8000
+      - --neuralHorizon
+      - "${STRAIT_NEURAL_HORIZON:-30}"
+      - --neuralTimeout
+      - "${STRAIT_NEURAL_TIMEOUT:-120}"
 
   derby-db:
     image: az82/docker-derby
-    container_name: derby-db
-    ports:
-      - "1527:1527"
+    healthcheck:
+      test: ["CMD", "java", "org.apache.derby.drda.NetworkServerControl", "ping"]
+      interval: 5s
+      timeout: 4s
+      start_period: 10s
+      retries: 8
     volumes:
       - db_data:/derby_data
+
+  neural-api:
+    build:
+      context: .
+      target: neural-api
+    ports:
+      - "127.0.0.1:${STRAIT_NEURAL_API_PORT:-8000}:8000"
 
 volumes:
   db_data:

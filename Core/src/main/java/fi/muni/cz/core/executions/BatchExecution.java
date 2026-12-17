@@ -28,13 +28,15 @@ import fi.muni.cz.dataprovider.GitHubRepositoryInformationDataProvider;
 import fi.muni.cz.dataprovider.authenticationdata.GitHubAuthenticationDataProvider;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.eclipse.egit.github.core.client.GitHubClient;
 
-/** @author Valtteri Valtonen valtonenvaltteri@gmail.com */
+/**
+ * @author Valtteri Valtonen valtonenvaltteri@gmail.com
+ */
 public class BatchExecution extends StraitExecution {
 
   private List<ReliabilityAnalysis> analyses;
-  private List<ReliabilityAnalysisDto> analysisData;
   private GitHubGeneralIssueDataProvider githubIssueDataProvider;
   private GitHubRepositoryInformationDataProvider githubRepositoryDataProvider;
   private GeneralIssuesSnapshotDao dao;
@@ -51,7 +53,6 @@ public class BatchExecution extends StraitExecution {
     this.githubRepositoryDataProvider = new GitHubRepositoryInformationDataProvider(gitHubClient);
     this.dao = new GeneralIssuesSnapshotDaoImpl();
     this.analyses = new ArrayList<>();
-    this.analysisData = new ArrayList<>();
     this.fileWriter = new CsvFileBatchAnalysisReportWriter();
   }
 
@@ -59,8 +60,9 @@ public class BatchExecution extends StraitExecution {
   public void initializeAnalyses(ArgsParser configuration) {
 
     List<DataSource> dataSources = getDataSourcesFromConfiguration(configuration);
+    var neuralPhases = createNeuralPhases(configuration);
     for (DataSource dataSource : dataSources) {
-      analyses.add(getAnalysisBasedOnConfiguration(configuration, dataSource));
+      analyses.add(getAnalysisBasedOnConfiguration(configuration, dataSource, neuralPhases));
     }
     this.configuration = configuration;
   }
@@ -68,17 +70,22 @@ public class BatchExecution extends StraitExecution {
   @Override
   public void execute(ArgsParser configuration) {
     System.out.println("Executing STRAIT in batch mode");
-    for (ReliabilityAnalysis analysis : analyses) {
-      ReliabilityAnalysisDto dto = new ReliabilityAnalysisDto(configuration);
-      dto.setConfiguration(this.configuration);
-      analysisData.add(analysis.performAnalysis(dto));
-    }
+    fileWriter.writeBatchOutputDataToFile(runAnalyses(analyses, this.configuration));
+  }
 
-    fileWriter.writeBatchOutputDataToFile(analysisData);
+  static List<ReliabilityAnalysisDto> runAnalyses(
+      List<ReliabilityAnalysis> analyses, ArgsParser configuration) {
+    List<ReliabilityAnalysisDto> results = new ArrayList<>();
+    for (ReliabilityAnalysis analysis : analyses) {
+      var result = analysis.performAnalysis(new ReliabilityAnalysisDto(configuration));
+      result.setNeuralSnapshotResults(List.of());//release daily prediction data before next exectuion
+      results.add(result);
+    }
+    return results;
   }
 
   private ReliabilityAnalysis getAnalysisBasedOnConfiguration(
-      ArgsParser configuration, DataSource dataSource) {
+      ArgsParser configuration, DataSource dataSource, Optional<NeuralPhases> neuralPhases) {
 
     String periodOfTestingValue =
         configuration.getOptionValuePeriodOfTesting() != null
@@ -122,11 +129,13 @@ public class BatchExecution extends StraitExecution {
     }
 
     analysisPhases.add(new TimeBetweenIssuesCalculationPhase(timeBetweenIssuesUnitValue));
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.extraction()));
 
     analysisPhases.add(new TrendTestPhase());
 
     analysisPhases.add(new ModelFittingAndGoodnessOfFitTestPhase(ModelFactory.getREngine()));
 
+    neuralPhases.ifPresent(phases -> analysisPhases.add(phases.prediction()));
     analysisPhases.add(new HtmlReportOutputPhase());
 
     ReliabilityAnalysis reliabilityAnalysis = new ReliabilityAnalysis(analysisPhases);

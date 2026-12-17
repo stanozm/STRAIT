@@ -3,6 +3,8 @@ package fi.muni.cz.core.dto;
 import fi.muni.cz.core.ArgsParser;
 import fi.muni.cz.core.analysis.phases.modelfitting.TrendTestResult;
 import fi.muni.cz.core.analysis.phases.output.writers.ModelResult;
+import fi.muni.cz.core.neural.NeuralFeatureExtractionResult;
+import fi.muni.cz.core.neural.NeuralSnapshotResult;
 import fi.muni.cz.dataprocessing.persistence.GeneralIssuesCollection;
 import fi.muni.cz.dataprovider.Release;
 import fi.muni.cz.dataprovider.RepositoryInformation;
@@ -12,8 +14,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/** @author Valtteri Valtonen, valtonenvaltteri@gmail.com */
+/**
+ * @author Valtteri Valtonen, valtonenvaltteri@gmail.com
+ */
 public class ReliabilityAnalysisDto {
+  private List<NeuralFeatureExtractionResult> neuralFeatureResults = List.of();
+
+  public List<NeuralFeatureExtractionResult> getNeuralFeatureResults() {
+    return neuralFeatureResults;
+  }
+
+  public void setNeuralFeatureResults(List<NeuralFeatureExtractionResult> results) {
+    neuralFeatureResults = List.copyOf(results);
+  }
+
+  private List<NeuralSnapshotResult> neuralSnapshotResults = List.of();
+
+  public List<NeuralSnapshotResult> getNeuralSnapshotResults() {
+    return neuralSnapshotResults;
+  }
+
+  public void setNeuralSnapshotResults(List<NeuralSnapshotResult> results) {
+    neuralSnapshotResults = List.copyOf(results);
+  }
 
   // Configuration
   private ArgsParser configuration;
@@ -102,8 +125,14 @@ public class ReliabilityAnalysisDto {
             TimeUnit.MILLISECONDS);
   }
 
-  /** Empty issue report list and data point collections in order to save memory */
+  /**
+   * Releases issue reports, data points, extracted neural features, and observed chart history
+   * after the HTML report is written. Forecast and evaluation outcomes remain available.
+   */
   public void clearIssueReportsAndDataPoints() {
+    neuralFeatureResults = List.of();
+    neuralSnapshotResults =
+        neuralSnapshotResults.stream().map(NeuralSnapshotResult::withoutObservedHistory).toList();
     setIssueReportSets(new ArrayList<>());
     setCumulativeIssueReportCollections(new ArrayList<>());
     setTimeBetweenDefectsCollections(new ArrayList<>());

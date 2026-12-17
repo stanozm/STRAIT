@@ -84,6 +84,10 @@ public class GeneralIssuesSnapshotDaoImpl implements GeneralIssuesSnapshotDao {
   private void getSessionFactory() {
     Configuration configuration = new Configuration();
     configuration.configure();
+    String connectionUrl = System.getenv("STRAIT_DB_URL");
+    if (connectionUrl != null && !connectionUrl.isBlank()) {
+      configuration.setProperty("hibernate.connection.url", connectionUrl);
+    }
     ServiceRegistry serviceRegistry =
         new StandardServiceRegistryBuilder().applySettings(configuration.getProperties()).build();
     sessionFactory = configuration.buildSessionFactory(serviceRegistry);

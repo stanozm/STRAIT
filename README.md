@@ -18,7 +18,8 @@ This is the two times extended and refactored version of STRAIT.
 In order to use STRAIT, you need to build the .jar file from the project source code.
 This can be done using the Maven package action.
 
-Before building, make sure that your environment fulfills the following requirements:
+For a native installation, use the dependency versions below. For the
+containerized setup, see [Docker](#docker).
 
 * Java JDK version 21: [https://www.java.com/en/](https://www.java.com/en/)
 * R Project, version 4.4.1: [https://cloud.r-project.org/](https://cloud.r-project.org/)
@@ -104,6 +105,10 @@ project hosted at GitHub may look like:
 
 > With the *-url* option, it specifies the location of the project.  The option *-e* starts the execution of the SRGM analysis. No specific models are selected, so all the available SRGMs will be applied. The *-fde* will filter only defects from issue reports. With the option *-fc*, closed issues are only concidered. The *-fdu* option filters out duplicated issues. Furthermore, with *-ft* it limits the time period for which issue reports will be considered.
 
+For a complete neural analysis example, see [One-off analyses](#one-off-analyses)
+under Docker. A local STRAIT installation can also use a running
+[prediction API](api/README.md#running).
+
 ## Run modes
 
 This version of STRAIT supports several different run modes. 
@@ -169,26 +174,110 @@ Options for these are available in the options table.
 
 # Docker
 
-The tool can also be run in a Docker container. One of the benefits is that you do not need to manually run a client 
-server. The docker-compose file is by default using the batch analysis mode. To specify which projects should be 
-analyzed, you can edit the batchconfig.json file in the project root folder.
+Docker Compose runs STRAIT, Derby, and the neural API in separate containers.
+Use JDK 21 and Maven on the host to build the STRAIT JAR, and make sure
+Docker is running. The Java image includes R 4.6.1 and the required R
+packages. Compose supplies Derby and the Python API.
 
-**Setup**
-1. Need to edit value of connection.url in [hibernate](`DataProcessing/src/main/resources/hibernate.cfg.xml`) to
-   point to the database: ```jdbc:derby://derby-db:1527/STRAITDB;create=true```.
-2. Jar file is created using the Maven package action (```mvn clean install```).
-3. Docker is running on your machine.
-4. Run the analysis by typing the following command in the project root folder:
-```docker-compose up --abort-on-container-exit --exit-code-from java-app```
+Before starting a GitHub analysis, create
+`git_hub_authentication_file.properties` in the repository root and set its
+`token` property to your GitHub token. For the default batch, review
+[batchConfig.json](batchConfig.json) and select the projects to analyze.
 
-By default the analysis in Docker runs with the following analysis options: ```-e, -fde, -fc, -fdu```
+From the repository root, build the JAR and run the default batch:
 
-* To change the analysis options you have one of two choices:
-  * Choice A: edit the docker-compose.yml file in the project root folder, specifically the line
-  ```command: [...]```
-  * Choice B: override the docker options from command line with docker-compose run, for example:
-  ```docker-compose run --rm java-app java -jar /app.jar -bcf batchConfig.json -e -fde -fc -fdu -ms li```
+```bash
+mvn -DskipTests package
+docker compose up --build
+```
 
+The default command runs with `-e -fde -fc -fdu` and enables neural
+prediction. STRAIT writes one HTML report per project under `output/` and
+writes `batchAnalysisReport.csv` in the repository root for a batch run.
+
+STRAIT calls `http://neural-api:8000` on the Compose network. The web
+application is available at [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+Compose supplies the Derby connection through `STRAIT_DB_URL`. Cached issue
+snapshots are stored in the `strait-neural_db_data` volume.
+
+### One-off analyses
+
+After building the JAR, start Derby and the API in the background. Run the
+default batch as a one-off job:
+
+```bash
+docker compose up -d --build --wait derby-db neural-api
+docker compose run --rm --build --no-deps java-app
+```
+
+For a single project, use this command in place of the batch job. This
+example fits the Goel–Okumoto SRGM and requests neural evaluation and a
+30-day forecast for Click:
+
+```bash
+docker compose run --rm --build --no-deps java-app \
+  java -jar /app.jar -url https://github.com/pallets/click \
+  -e -fde -fc -fdu -ms go \
+  --neuralApiUrl http://neural-api:8000 --neuralHorizon 30 --neuralTimeout 120
+```
+
+The command uses the API default, the anchored LSTM.
+
+#### Running the Transformer
+
+With Derby and the API running, use this command to select the Transformer:
+
+```bash
+docker compose run --rm --build --no-deps java-app \
+  java -jar /app.jar -url https://github.com/pallets/click \
+  -e -fde -fc -fdu -ms go \
+  --neuralApiUrl http://neural-api:8000 \
+  --neuralModel universal_transformer_anchored \
+  --neuralHorizon 30 --neuralTimeout 120
+```
+
+Both commands write to `output/click.html`.
+
+### API and configuration
+
+The root [Dockerfile](Dockerfile) defines the `strait` and `neural-api`
+build targets. See the [API README](api/README.md) for standalone API and
+web app setup. To rebuild and restart just the API:
+
+```bash
+docker compose up -d --build --wait neural-api
+```
+
+Set `STRAIT_NEURAL_API_PORT` to change the host port (default 8000).
+The default Compose batch uses `STRAIT_NEURAL_HORIZON` for the forecast
+length (default 30 days) and `STRAIT_NEURAL_TIMEOUT` for the request
+timeout (default 120 seconds).
+
+## Neural integration
+
+Pass `--neuralApiUrl` with the base URL of the prediction service to enable
+the neural phases in an analysis. The Compose batch command already sets
+this option. Use `--neuralHorizon` for the forecast length (1–90 days,
+default 30) and `--neuralTimeout` for the timeout per request (default 120
+seconds). Use `--neuralModel` with an API model ID to select the neural model.
+Omit it to use the API default, the anchored LSTM.
+
+### TBF for neural models
+STRAIT always calculates the neural time-between-failures features in hours to match the inputs used during model training. The -tb option still controls the time unit for the classical analysis. When uploading a CSV directly to the prediction API, supply the time gaps in hours.
+
+### Testing the neural integration
+
+From the repository root, run the focused Java tests:
+
+```bash
+mvn -Dtest=IssueFeatureExtractorTest,NeuralFeatureExtractionTest,HttpNeuralPredictionClientTest,NeuralForecastReportTest,BatchNeuralPredictionTest,BatchReportOutputTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+These tests cover feature extraction, model selection, HTTP requests and
+failures, and report generation for individual snapshots and batches.
+The HTTP tests use Mockito and a loopback server. Docker, a running
+prediction API, and a GitHub token are not required.
 
 # Table - options
 
@@ -211,6 +300,7 @@ A more comprehensive list can be seen with the Help command.
 |     -fde     |   --filterDefects    |                   -                   |
 |     -fdu     | --filterDuplications |                   -                   |
 |     -ms      |       --models       |               [Models]                |
+|     -nm      |    --neuralModel     |            [API model ID]             |
 |     -pt      |  --periodOfTesting   |      [Testing period time unit]       |
 |     -tb      |  --timBetweenIssues  |          [Time unit for TBF]          |
 |     -gm      |   --graphMultiple    |                   -                   |
@@ -246,3 +336,14 @@ Multiple model options can be given, separated by spaces.
 Example usage of the model options, which will run the last 2 models in the list:
 
 ```java -jar strait.jar -url https://github.com/stretchr/testify -e -fde -fc -fdu -ms ye yr```
+
+### Neural models
+
+The prediction API includes two trained models. Both support
+retrospective evaluation and forecasting of daily failure report counts.
+
+| Model | API model ID |
+| --- | --- |
+| Anchored LSTM | `universal_lstm_anchored` |
+| Anchored Transformer | `universal_transformer_anchored` |
+

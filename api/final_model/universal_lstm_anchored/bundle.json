@@ -1,0 +1,23 @@
+{
+  "model_id": "universal_lstm_anchored",
+  "model_family": "lstm",
+  "protocol": "anchored_25",
+  "feature_set": "anchored_25_no_text",
+  "tasks": [
+    "evaluate",
+    "forecast"
+  ],
+  "artifact": {
+    "file": "model.keras",
+    "sha256": "942898575c8203bb0991c54ca30dc05a02d889df6de370c72d5484ec2b60503a"
+  },
+  "output": {
+    "heads": 1,
+    "decode": "identity",
+    "target": "daily_failure_count"
+  },
+  "provenance": {
+    "keras_version": "3.14.0",
+    "date_saved": "2026-11-23@15:14:52"
+  }
+}

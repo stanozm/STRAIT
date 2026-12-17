@@ -33,3 +33,11 @@ batchConfig.json
 batchConfigSmall.json
 Reliability-Tool-Core/IssuesDB/
 *.txt
+
+# Python API
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+!api/requirements.txt
+!api/requirements-test.txt

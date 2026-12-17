@@ -7,15 +7,19 @@ import fi.muni.cz.core.dto.BatchAnalysisConfiguration;
 import fi.muni.cz.core.exception.InvalidInputException;
 import fi.muni.cz.core.executions.RunConfiguration;
 import fi.muni.cz.core.factory.FilterFactory;
+import fi.muni.cz.core.neural.NeuralPredictionOptions;
 import fi.muni.cz.dataprocessing.issuesprocessing.modeldata.IssuesCounter;
 import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.cli.*;
 
@@ -60,6 +64,11 @@ public class ArgsParser {
   public static final String OPT_NO_DATABASE = "ndb";
   public static final String OPT_OVERWRITE_DATABASE = "odb";
 
+  private static final String OPT_NEURAL_API_URL = "nurl";
+  private static final String OPT_NEURAL_TIMEOUT = "nto";
+  private static final String OPT_NEURAL_HORIZON = "nh";
+  private static final String OPT_NEURAL_MODEL = "nm";
+
   public static final String OPT_ROUNDING = "rd";
 
   // Configuraton file option
@@ -69,6 +78,7 @@ public class ArgsParser {
 
   private CommandLine cmdl;
   private Options options;
+  private Optional<NeuralPredictionOptions> neuralPredictionOptions = Optional.empty();
 
   /**
    * Parse and check input arguments.
@@ -85,9 +95,92 @@ public class ArgsParser {
       cmdl = parseArgumentsFromCommandLine(args, options, errors);
     }
 
+    if (errors.isEmpty()) {
+      readNeuralPredictionOptions(errors);
+    }
     if (!errors.isEmpty()) {
       throw new InvalidInputException(errors);
     }
+  }
+
+  /** @return the neural prediction settings when enabled */
+  public Optional<NeuralPredictionOptions> getNeuralPredictionOptions() {
+    return neuralPredictionOptions;
+  }
+
+  private void readNeuralPredictionOptions(List<String> errors) {
+    neuralPredictionOptions = Optional.empty();
+    String url = cmdl.getOptionValue(OPT_NEURAL_API_URL);
+    String modelId = cmdl.getOptionValue(OPT_NEURAL_MODEL);
+    URI apiUrl = null;
+    if (modelId != null) {
+      if (url == null) {
+        errors.add("--neuralModel requires --neuralApiUrl.");
+      } else if (modelId.isBlank()) {
+        errors.add("--neuralModel must specify a non-blank model ID.");
+      }
+    }
+    if (url == null) {
+      if (cmdl.hasOption(OPT_NEURAL_TIMEOUT) || cmdl.hasOption(OPT_NEURAL_HORIZON)) {
+        errors.add("--neuralTimeout and --neuralHorizon require --neuralApiUrl.");
+      }
+    } else {
+      try {
+        apiUrl = URI.create(url);
+      } catch (IllegalArgumentException ignored) {
+        // Report malformed and unsupported URLs the same way.
+      }
+      if (!NeuralPredictionOptions.isValidApiUrl(apiUrl)) {
+        errors.add(
+            "--neuralApiUrl must be an HTTP(S) base URL without credentials, query or fragment.");
+      }
+    }
+
+    int timeoutSeconds =
+        readIntegerOption(
+            OPT_NEURAL_TIMEOUT,
+            NeuralPredictionOptions.DEFAULT_TIMEOUT_SECONDS,
+            1,
+            Integer.MAX_VALUE,
+            "--neuralTimeout must be a positive integer in seconds.",
+            errors);
+    int horizon =
+        readIntegerOption(
+            OPT_NEURAL_HORIZON,
+            NeuralPredictionOptions.DEFAULT_HORIZON,
+            NeuralPredictionOptions.MIN_HORIZON,
+            NeuralPredictionOptions.MAX_HORIZON,
+            "--neuralHorizon must be an integer between 1 and 90 days.",
+            errors);
+    if (apiUrl != null && errors.isEmpty()) {
+      neuralPredictionOptions =
+          Optional.of(
+              new NeuralPredictionOptions(
+                  apiUrl, Duration.ofSeconds(timeoutSeconds), horizon, modelId));
+    }
+  }
+
+  private int readIntegerOption(
+      String option,
+      int defaultValue,
+      int minimum,
+      int maximum,
+      String message,
+      List<String> errors) {
+    String value = cmdl.getOptionValue(option);
+    if (value == null) {
+      return defaultValue;
+    }
+    try {
+      int parsed = Integer.parseInt(value);
+      if (parsed >= minimum && parsed <= maximum) {
+        return parsed;
+      }
+    } catch (NumberFormatException ignored) {
+      // Report the same validation message for non-integer and out-of-range values.
+    }
+    errors.add(message);
+    return defaultValue;
   }
 
   /** Print argument options. */
@@ -150,6 +243,40 @@ public class ArgsParser {
   @SuppressWarnings("checkstyle:methodlength")
   private void getConfiguredOptions() {
     options = new Options();
+    options.addOption(
+        Option.builder(OPT_NEURAL_API_URL)
+            .longOpt("neuralApiUrl")
+            .hasArg()
+            .argName("URL")
+            .desc("Enable neural evaluation and forecasting with this API base URL.")
+            .build());
+    options.addOption(
+        Option.builder(OPT_NEURAL_TIMEOUT)
+            .longOpt("neuralTimeout")
+            .hasArg()
+            .argName("seconds")
+            .desc(
+                "Neural API timeout (default "
+                    + NeuralPredictionOptions.DEFAULT_TIMEOUT_SECONDS
+                    + " seconds).")
+            .build());
+    options.addOption(
+        Option.builder(OPT_NEURAL_HORIZON)
+            .longOpt("neuralHorizon")
+            .hasArg()
+            .argName("days")
+            .desc(
+                "Neural forecast horizon (default "
+                    + NeuralPredictionOptions.DEFAULT_HORIZON
+                    + " days).")
+            .build());
+    options.addOption(
+        Option.builder(OPT_NEURAL_MODEL)
+            .longOpt("neuralModel")
+            .hasArg()
+            .argName("modelId")
+            .desc("Neural API model ID for evaluation and forecasting (default: API default).")
+            .build());
     OptionGroup mandatoryOptionGroup = new OptionGroup();
     Option option =
         Option.builder(OPT_CONFIG_FILE)
@@ -329,14 +456,16 @@ public class ArgsParser {
         Option.builder(OPT_NO_DATABASE)
             .longOpt("noDatabase")
             .desc(
-                "Disable use of database when collecting issues from GitHub. Meant for use in batch mode.")
+                "Disable use of database when collecting issues from GitHub. Meant for use in batch"
+                    + " mode.")
             .build();
     options.addOption(option);
     option =
         Option.builder(OPT_OVERWRITE_DATABASE)
             .longOpt("overwriteDatabase")
             .desc(
-                "Overwrite snapshots in database when collecting issues from Github. Meant for use in batch mode.")
+                "Overwrite snapshots in database when collecting issues from Github. Meant for use"
+                    + " in batch mode.")
             .build();
     options.addOption(option);
   }

@@ -2,13 +2,20 @@ package fi.muni.cz.core.executions;
 
 import fi.muni.cz.core.ArgsParser;
 import fi.muni.cz.core.analysis.phases.datacollection.DatabaseUsageMode;
+import fi.muni.cz.core.analysis.phases.dataprocessing.NeuralFeatureExtractionPhase;
+import fi.muni.cz.core.analysis.phases.prediction.NeuralPredictionPhase;
 import fi.muni.cz.core.factory.FilterFactory;
 import fi.muni.cz.core.factory.ProcessorFactory;
+import fi.muni.cz.core.neural.HttpNeuralPredictionClient;
+import fi.muni.cz.dataprocessing.features.IssueFeatureExtractor;
 import fi.muni.cz.dataprocessing.issuesprocessing.IssueProcessingStrategy;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** @author Valtteri Valtonen, valtonenvaltteri@gmail.com */
+/**
+ * @author Valtteri Valtonen, valtonenvaltteri@gmail.com
+ */
 public abstract class StraitExecution {
 
   /**
@@ -67,6 +74,39 @@ public abstract class StraitExecution {
     }
 
     return DatabaseUsageMode.USE_DATABASE_IF_SNAPSHOT_AVAILABLE;
+  }
+
+  /** The optional neural phases configured for one execution. */
+  static final class NeuralPhases {
+    private final NeuralFeatureExtractionPhase extraction;
+    private final NeuralPredictionPhase prediction;
+
+    private NeuralPhases(
+        NeuralFeatureExtractionPhase extraction, NeuralPredictionPhase prediction) {
+      this.extraction = extraction;
+      this.prediction = prediction;
+    }
+
+    NeuralFeatureExtractionPhase extraction() {
+      return extraction;
+    }
+
+    NeuralPredictionPhase prediction() {
+      return prediction;
+    }
+  }
+
+  static Optional<NeuralPhases> createNeuralPhases(ArgsParser configuration) {
+    return configuration
+        .getNeuralPredictionOptions()
+        .map(
+            settings ->
+                new NeuralPhases(
+                    new NeuralFeatureExtractionPhase(new IssueFeatureExtractor()),
+                    new NeuralPredictionPhase(
+                        new HttpNeuralPredictionClient(
+                            settings.apiUrl(), settings.timeout(), settings.modelId()),
+                        settings.horizon())));
   }
 
   protected IssueProcessingStrategy getStrategyFromConfiguration(ArgsParser configuration) {

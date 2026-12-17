@@ -76,6 +76,21 @@ public class ModelNGTest {
   }
 
   @Test
+  public void testChartPredictionIncludesLastObservedPeriod() {
+    List<Pair<Integer, Integer>> training = List.of(new Pair<>(3, 25), new Pair<>(4, 32));
+    List<Pair<Integer, Integer>> testing = List.of(new Pair<>(5, 37), new Pair<>(6, 42));
+    GOModelImpl model = new GOModelImpl(training, testing, solver);
+    model.setParametersToMap(new double[] {100, 0.1});
+
+    assertEquals(model.getIssuesPrediction(0).size(), training.size());
+    assertEquals(model.getIssuesPrediction(1).getLast(), new Pair<>(5, 39));
+
+    List<Pair<Integer, Integer>> chartPoints = model.getIssuesPrediction(testing.size());
+    assertEquals(chartPoints.size(), training.size() + testing.size());
+    assertEquals(chartPoints.getLast(), new Pair<>(testing.getLast().getFirst(), 45));
+  }
+
+  @Test
   public void testGOSShapedModel() {
     prepareMocksForTwoParams();
 

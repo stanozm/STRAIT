@@ -1,0 +1,30 @@
+{
+  "feature_set_id": "anchored_25_no_text",
+  "columns": [
+    "DaysSinceLastFailure",
+    "TitleLength",
+    "DescriptionLength",
+    "ActiveIssues",
+    "DayOfWeek",
+    "IsWeekend",
+    "LagTBF1",
+    "LagTBF2",
+    "LagTBF3",
+    "RollingStdTBF",
+    "TBF_diff",
+    "ActiveIssues_diff",
+    "DaysSinceLastFailure_log",
+    "Prev_TBF_is_zero",
+    "Zero_Failure_Streak",
+    "RollingStdTBF_safe",
+    "failures_lag1",
+    "failures_lag2",
+    "failures_lag3",
+    "failures_lag7",
+    "failures_lag14",
+    "failures_roll7",
+    "failures_roll30",
+    "anchor_28",
+    "anchor_91"
+  ]
+}

@@ -1,0 +1,147 @@
+<#ftl output_format="HTML" auto_esc=true>
+<#if data.neuralSnapshotResults?has_content>
+    <section aria-labelledby="neural-forecast-title">
+        <hr class="hrstyle">
+        <h3 id="neural-forecast-title">Neural forecasts</h3>
+        <#list data.neuralSnapshotResults as snapshot>
+            <#assign result = snapshot.forecast()>
+            <article class="mb-4">
+                <h4>Snapshot: ${(result.projectId())!"Unnamed snapshot"}</h4>
+                <#if result.value().isPresent()>
+                    <#assign forecast = result.value().get()>
+                    <#assign observed = forecast.observedReportCount()>
+                    <#assign cumulative = observed>
+                    <p>
+                        <b>Model:</b> ${forecast.modelId()}<br>
+                        <b>Feature set:</b> ${forecast.featureSet()}<br>
+                        <b>Protocol:</b> ${forecast.protocol()}<br>
+                        <b>Forecast origin:</b> day ${forecast.lastObservedDay()?c}
+                        (${observed?c} observed reports)<br>
+                        <b>Horizon:</b> ${forecast.days()?size} days
+                    </p>
+                    <p>
+                        Day numbers count from the snapshot's first issue. The cumulative prediction
+                        adds the daily predictions to the observed report count at the forecast origin.
+                    </p>
+                    <#assign history = snapshot.observedHistory()>
+                    <div class="neural-forecast"
+                         data-origin="${forecast.lastObservedDay()?c}" data-observed="${observed?c}"
+                         data-history="[<#list history as point>[${point.day()?c},${point.cumulativeCount()?c}]<#sep>,</#list>]">
+                        <div class="neural-charts" hidden>
+                            <h5>Daily predictions</h5>
+                            <div class="neural-daily-chart"></div>
+                            <h5>Cumulative reports</h5>
+                            <#if history?has_content>
+                                <p>The gray line shows observed counts. The orange line and shaded area
+                                    show the forecast period.</p>
+                            </#if>
+                            <div class="neural-cumulative-chart"></div>
+                        </div>
+                        <details>
+                            <summary>Forecast values by day</summary>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Project day</th>
+                                        <th scope="col">Predicted reports per day</th>
+                                        <th scope="col">Cumulative reports (observed + predicted)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <#list forecast.days() as day>
+                                        <#assign cumulative = cumulative + day.prediction()>
+                                        <tr data-day="${day.day()?c}"
+                                            data-prediction="${day.prediction()?c}"
+                                            data-cumulative="${cumulative?c}">
+                                            <th scope="row">${day.day()?c}</th>
+                                            <td>${day.prediction()?string["0.####"]}</td>
+                                            <td>${cumulative?string["0.####"]}</td>
+                                        </tr>
+                                    </#list>
+                                </tbody>
+                            </table>
+                        </details>
+                    </div>
+                <#else>
+                    <div class="alert alert-warning" role="status">
+                        <strong>Neural forecast failed.</strong>
+                        ${result.failureMessage().orElse("No forecast was returned.")}
+                        Classical reliability results are shown below.
+                    </div>
+                </#if>
+            </article>
+        </#list>
+    </section>
+    <script>
+        (function () {
+            if (typeof c3 === 'undefined') return;
+            document.querySelectorAll('.neural-forecast').forEach(function (panel) {
+                var origin = Number(panel.dataset.origin);
+                var observedHistory = JSON.parse(panel.dataset.history);
+                var days = ['day'];
+                var daily = ['Predicted reports'];
+                var observedDays = ['observedDay'];
+                var observed = ['observedReports'];
+                var forecastDays = ['forecastDay', origin];
+                var forecast = ['forecastReports', Number(panel.dataset.observed)];
+                observedHistory.forEach(function (point, index) {
+                    var previous = observedHistory[index - 1];
+                    if (previous && point[0] - previous[0] > 1) {
+                        observedDays.push(point[0] - 1);
+                        observed.push(previous[1]);
+                    }
+                    observedDays.push(point[0]);
+                    observed.push(point[1]);
+                });
+
+                panel.querySelectorAll('tbody tr[data-day]').forEach(function (row) {
+                    var day = Number(row.dataset.day);
+                    days.push(day);
+                    daily.push(Number(row.dataset.prediction));
+                    forecastDays.push(day);
+                    forecast.push(Number(row.dataset.cumulative));
+                });
+                panel.querySelector('.neural-charts').hidden = false;
+                function axis(yLabel) {
+                    return {
+                        x: {
+                            label: { text: 'Project day', position: 'outer-center' },
+                            tick: { count: 7, format: d3.format('d') }
+                        },
+                        y: { min: 0, padding: { bottom: 0 },
+                             label: { text: yLabel, position: 'outer-middle' } }
+                    };
+                }
+                c3.generate({
+                    bindto: panel.querySelector('.neural-daily-chart'),
+                    data: { x: 'day', columns: [days, daily], type: 'bar' },
+                    axis: axis('Reports per day'),
+                    legend: { show: false }
+                });
+                var columns = observedHistory.length
+                    ? [observedDays, observed, forecastDays, forecast]
+                    : [forecastDays, forecast];
+                c3.generate({
+                    bindto: panel.querySelector('.neural-cumulative-chart'),
+                    data: {
+                        xs: { observedReports: 'observedDay', forecastReports: 'forecastDay' },
+                        columns: columns,
+                        type: 'line',
+                        names: { observedReports: 'Observed reports', forecastReports: 'Forecast' },
+                        colors: { observedReports: '#64748b', forecastReports: '#f97316' }
+                    },
+                    axis: axis('Total reports'),
+                    legend: { position: 'inset', inset: { anchor: 'top-left' } },
+                    grid: { y: { show: true }, x: { lines: [{ value: origin }] } },
+                    regions: [{
+                        axis: 'x', start: origin, end: forecastDays[forecastDays.length - 1],
+                        class: 'neural-forecast-window'
+                    }],
+                    point: { r: 2 },
+                    transition: { duration: 0 },
+                    zoom: { enabled: true }
+                });
+            });
+        }());
+    </script>
+</#if>

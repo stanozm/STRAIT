@@ -1,0 +1,97 @@
+<#ftl output_format="HTML" auto_esc=true>
+<#if data.neuralSnapshotResults?has_content>
+    <section aria-labelledby="neural-evaluation-title">
+        <hr class="hrstyle">
+        <h3 id="neural-evaluation-title">Neural evaluation</h3>
+        <p>Predictions are scored on the filtered issue snapshot after project-specific warm-up.
+            Scored days are held out from this run’s fine-tuning. Pretraining may have included these dates.</p>
+        <#if data.configuration?? && data.configuration.hasOptionFilterClosed()>
+            <p>The closed-issue filter uses issue status at collection time. Retained issues are counted on their creation day.</p>
+        </#if>
+        <#list data.neuralSnapshotResults as snapshot>
+            <#assign result = snapshot.evaluation()>
+            <article class="mb-4">
+                <h4>Snapshot: ${(result.projectId())!"Unnamed snapshot"}</h4>
+                <#if result.value().isPresent()>
+                    <#assign evaluation = result.value().get()>
+                    <p>
+                        <b>Model:</b> ${evaluation.modelId()}<br>
+                        <b>Feature set:</b> ${evaluation.featureSet()}<br>
+                        <b>Protocol:</b> ${evaluation.protocol()}<br>
+                        <b>Held-out days:</b> ${evaluation.firstDay()?c}–${evaluation.lastDay()?c}
+                        (${evaluation.days()?size} days)<br>
+                        <b>MAE:</b> ${evaluation.mae()?string["0.####"]} reports/day<br>
+                        <b>RMSE:</b> ${evaluation.rmse()?string["0.####"]} reports/day
+                    </p>
+                    <div class="neural-evaluation" hidden
+                         data-days="[<#list evaluation.days() as day>[${day.day()?c},${day.target()?c},${day.prediction()?c}]<#sep>,</#list>]">
+                        <label><input class="neural-evaluation-cumulative" type="checkbox">
+                            Show cumulative counts within the held-out window</label>
+                        <div class="neural-evaluation-chart"></div>
+                    </div>
+                <#else>
+                    <div class="alert alert-warning" role="status">
+                        <strong>Neural evaluation failed.</strong>
+                        ${result.failureMessage().orElse("No evaluation was returned.")}
+                    </div>
+                </#if>
+            </article>
+        </#list>
+    </section>
+    <script>
+        (function () {
+            if (typeof c3 === 'undefined') return;
+            document.querySelectorAll('.neural-evaluation').forEach(function (panel) {
+                var days = JSON.parse(panel.dataset.days);
+                var checkbox = panel.querySelector('.neural-evaluation-cumulative');
+                var chart;
+                panel.classList.toggle('neural-evaluation-single-day', days.length === 1);
+                panel.hidden = false;
+                function draw() {
+                    var xs = ['day'];
+                    var actual = ['Observed reports'];
+                    var predicted = ['Predicted reports'];
+                    var actualTotal = 0;
+                    var predictedTotal = 0;
+                    days.forEach(function (day) {
+                        actualTotal += day[1];
+                        predictedTotal += day[2];
+                        xs.push(day[0]);
+                        actual.push(checkbox.checked ? actualTotal : day[1]);
+                        predicted.push(checkbox.checked ? predictedTotal : day[2]);
+                    });
+                    if (chart) chart.destroy();
+                    chart = c3.generate({
+                        bindto: panel.querySelector('.neural-evaluation-chart'),
+                        data: {
+                            x: 'day',
+                            columns: [xs, actual, predicted],
+                            type: 'line',
+                            colors: { 'Observed reports': '#64748b', 'Predicted reports': '#f97316' }
+                        },
+                        axis: {
+                            x: {
+                                label: { text: 'Held-out project day', position: 'outer-center' },
+                                tick: { count: 7, format: d3.format('d') }
+                            },
+                            y: {
+                                min: 0,
+                                padding: { bottom: 0 },
+                                label: {
+                                    text: checkbox.checked ? 'Reports in held-out window' : 'Reports per day',
+                                    position: 'outer-middle'
+                                }
+                            }
+                        },
+                        grid: { y: { show: true } },
+                        point: { show: days.length === 1 },
+                        transition: { duration: 0 },
+                        zoom: { enabled: true }
+                    });
+                }
+                checkbox.addEventListener('change', draw);
+                draw();
+            });
+        }());
+    </script>
+</#if>
